@@ -1,0 +1,22 @@
+# Node.js and the web build
+/node_modules/
+/dist/
+/coverage/
+/release/
+/playwright-report/
+/test-results/
+
+# Rust build output (only at the repository root, so no source folder can match on a case-insensitive file system)
+/target/
+
+# The WebAssembly module copied from target/ by scripts/build-wasm.mjs
+/src/sim/generated/
+
+# Python packages installed for scripts/reference/generate.py
+/scripts/reference/.deps/
+__pycache__/
+
+*.log
+.env
+.env.*
+.DS_Store
