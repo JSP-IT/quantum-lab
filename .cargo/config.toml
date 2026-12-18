@@ -1,0 +1,5 @@
+# The WebAssembly module may grow its memory to at most 128 MiB (2,048 pages of 64 KiB). The largest circuit the
+# simulator accepts (20 qubits) needs about 36 MiB; see docs/numerical-limitations.md. A request beyond the limit
+# fails inside the module and is reported as "out of memory" instead of taking memory from the rest of the browser.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--max-memory=134217728"]
