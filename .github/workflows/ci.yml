@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Verification only. This workflow never publishes or deploys anything.
+jobs:
+  rust:
+    name: "Rust: format, Clippy and tests"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install && rustup show active-toolchain
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo clippy --locked --target wasm32-unknown-unknown --package quantum-lab-sim -- -D warnings
+      # Includes the comparison with the committed Qiskit reference state vectors (crates/sim/tests/qiskit.rs).
+      - run: cargo test --locked
+      - name: Build the WebAssembly module
+        run: cargo build --release --locked --target wasm32-unknown-unknown --package quantum-lab-sim
+      - name: The module imports nothing from its host
+        run: |
+          wasm=target/wasm32-unknown-unknown/release/quantum_lab_sim.wasm
+          ls -l "$wasm"
+          # The import section has id 2; a module without imports has none. Checked with a small parser in Node.js.
+          node -e '
+            const b = require("fs").readFileSync(process.argv[1]);
+            let i = 8;
+            const leb = () => { let r = 0, s = 0, x; do { x = b[i++]; r |= (x & 127) << s; s += 7; } while (x & 128); return r; };
+            while (i < b.length) { const id = b[i++]; const len = leb(); if (id === 2) { console.error("the module has imports"); process.exit(1); } i += len; }
+          ' "$wasm"
+
+  rust-deps:
+    name: Rust dependency licences and advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories bans licenses sources
+
+  test:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install && rustup show active-toolchain
+      - run: npm ci --no-fund
+      - run: npm run wasm
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: The build has no inline scripts or styles (the Content-Security-Policy refuses them)
+        run: |
+          ! grep -E '<script>|<script type="module">[^<]|<style|style="' dist/index.html
+      - name: The offline copy lists the files of the build
+        run: |
+          grep -q "quantum-lab-" dist/sw.js
+          for f in dist/assets/*; do grep -q "./assets/$(basename "$f")" dist/sw.js || { echo "::error::$f is not in sw.js"; exit 1; }; done
+      - name: Check dependency licenses
+        run: npm run licenses
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Versions and release notes agree
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$(cat VERSION)" = "$version" || { echo "::error::VERSION and package.json differ"; exit 1; }
+          grep -q "^version = \"$version\"" Cargo.toml || { echo "::error::Cargo.toml has another version"; exit 1; }
+          test -f ".github/release-notes-v$version.md" || { echo "::error::.github/release-notes-v$version.md is missing"; exit 1; }
+          grep -q "## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install && rustup show active-toolchain
+      - run: npm ci --no-fund
+      - run: npm run wasm
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Keep the report of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The Dockerfile uses the Rust version of rust-toolchain.toml
+        run: |
+          version=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          grep -q "rust:$version-slim" Dockerfile || { echo "::error::Dockerfile does not use Rust $version"; exit 1; }
+      - name: Build image
+        run: docker build -t quantum-lab:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name ql -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true quantum-lab:ci
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi 'x-frame-options: DENY'
+          curl -fsSI http://127.0.0.1:8080/ | grep -qi 'cache-control: no-cache'
+          curl -fsSI http://127.0.0.1:8080/sw.js | grep -qi 'cache-control: no-cache'
+          curl -fsSI http://127.0.0.1:8080/manifest.webmanifest | grep -qi 'content-type: application/manifest+json'
+          asset=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'assets/index-[^"]*\.js' | head -1)
+          curl -fsSI "http://127.0.0.1:8080/$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          wasm=$(curl -fsS http://127.0.0.1:8080/sw.js | grep -o 'assets/quantum_lab_sim-[^"]*\.wasm' | head -1)
+          curl -fsSI "http://127.0.0.1:8080/$wasm" | grep -qi 'content-type: application/wasm'
+          worker=$(curl -fsS http://127.0.0.1:8080/sw.js | grep -o 'assets/worker-[^"]*\.js' | head -1)
+          curl -fsSI "http://127.0.0.1:8080/$worker" | grep -qi "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/missing)" = "404"
+          for i in $(seq 1 20); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' ql)
+            test "$status" = "healthy" && break
+            sleep 2
+          done
+          test "$status" = "healthy"
+          docker rm -f -v ql
+      - name: Build the arm64 image as the release does
+        run: |
+          docker buildx create --name ci --use
+          docker buildx build --platform linux/arm64 .

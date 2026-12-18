@@ -1,0 +1,7 @@
+# The exact Rust toolchain for the simulator and its WebAssembly build. CI, the release workflow and the Dockerfile use
+# the same version; change them together.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+release
+target
+src/sim/generated
+docs
+samples
+test
+e2e
+test-results
+playwright-report
+scripts
+.git
+.github
+*.log

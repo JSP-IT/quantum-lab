@@ -1,0 +1,33 @@
+# cargo-deny configuration: https://embarkstudios.github.io/cargo-deny/
+# Run locally with `cargo deny check`. The review is in docs/dependency-licenses.md.
+#
+# The simulator itself has no dependencies; serde_json and its dependencies are used only by the tests (to read the
+# Qiskit reference fixtures) and are never part of the WebAssembly module.
+
+[graph]
+all-features = true
+
+[advisories]
+# Any advisory (vulnerability, unmaintained, unsound, yanked) fails the check.
+yanked = "deny"
+
+[licenses]
+# Permissive licenses compatible with distributing Quantum Lab under MIT. Add a license here only after reviewing it
+# (and record it in docs/dependency-licenses.md).
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.93
+# Today every dependency is available under MIT; the others stay allowed for dependency updates.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

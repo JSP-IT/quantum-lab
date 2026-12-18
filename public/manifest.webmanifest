@@ -1,0 +1,11 @@
+{
+  "name": "Quantum Lab",
+  "short_name": "Quantum Lab",
+  "description": "An educational quantum circuit editor and simulator. Circuits stay in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#3b2f9e",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

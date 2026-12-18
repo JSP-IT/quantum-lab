@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/sim"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/JSP-IT/quantum-lab"
+
+# The WebAssembly module is built with the release profile: small and fast, and a panic stops the module (the web
+# worker reports it and is started again) instead of unwinding.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

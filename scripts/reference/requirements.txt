@@ -1,0 +1,3 @@
+# The Qiskit version that generated crates/sim/tests/fixtures/qiskit-reference.json. Used only by
+# scripts/reference/generate.py; Qiskit is never part of Quantum Lab itself.
+qiskit==2.6.3
