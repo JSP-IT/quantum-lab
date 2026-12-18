@@ -84,12 +84,12 @@ The same views in Finnish are in [docs/screenshots/fi](docs/screenshots/fi).
 **Docker:**
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/quantum-lab:0.1.0
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/quantum-lab:0.1.1
 ```
 
 Then open http://localhost:8080. Or build it yourself with `docker compose up -d --build`.
 
-**Static files:** download `quantum-lab-v0.1.0.zip` from the [releases](https://github.com/JSP-IT/quantum-lab/releases),
+**Static files:** download `quantum-lab-v0.1.1.zip` from the [releases](https://github.com/JSP-IT/quantum-lab/releases),
 check it against `SHA256SUMS`, and copy its contents to any web server (see [Deployment](#deployment)).
 
 **From source:** see [Development](#development).

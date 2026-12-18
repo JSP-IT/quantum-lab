@@ -1,6 +1,6 @@
 {
   "name": "quantum-lab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "An educational quantum circuit editor and statevector simulator that runs in the browser: a Rust simulator compiled to WebAssembly, a TypeScript and React editor, Finnish and English. Circuits stay on your device.",
   "license": "MIT",

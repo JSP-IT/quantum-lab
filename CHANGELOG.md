@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+### Changed
+
+- Updated the Docker image's base image to nginxinc/nginx-unprivileged 1.31-alpine (from 1.29-alpine). No visible
+  changes.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -32,5 +39,6 @@ All notable changes to this project are documented in this file. The format is b
   with Rust, unit, browser and accessibility tests and licence checks, and a release workflow with archives,
   checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/quantum-lab/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/quantum-lab/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JSP-IT/quantum-lab/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/quantum-lab/releases/tag/v0.1.0
